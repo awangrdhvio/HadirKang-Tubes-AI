@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rekap Kehadiran — Hadir Kang</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <header class="topbar"><h1>Rekap Kehadiran</h1><div class="topbar-right"><div class="server-clock" id="clock"></div></div></header>
+    <main class="content">
+      <section class="card">
+        <div class="card-head">
+          <div class="row"><label class="label" for="sesi">Sesi</label><select class="select input" id="sesi" style="min-width:300px"></select></div>
+          <div class="row">
+            <button class="btn btn-sm" id="btn-refresh">Muat ulang</button>
+            <button class="btn btn-sm btn-success" id="btn-xlsx">Excel</button>
+            <button class="btn btn-sm btn-danger" id="btn-pdf">PDF</button>
+          </div>
+        </div>
+        <div class="muted mono" id="sesi-info" style="font-size:.85rem;margin-bottom:14px"></div>
+        <div class="grid grid-4" id="ringkasan" style="grid-template-columns:repeat(6,minmax(0,1fr))"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Detail Kehadiran</h2><input class="input" id="cari" placeholder="Cari nama / nomor induk…" style="max-width:280px"></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Snapshot</th><th>Anggota</th><th>Status</th><th>Waktu (server)</th><th>Metode</th><th class="num">Jarak KNN</th><th class="num">Kemiripan</th><th>Liveness</th><th>Keterangan</th><th>Aksi</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="10" class="empty">Memuat…</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Rekap Periode (per Anggota)</h2>
+          <div class="row">
+            <input class="input" type="date" id="dari" style="width:auto" aria-label="Dari"> <span class="muted">s/d</span>
+            <input class="input" type="date" id="sampai" style="width:auto" aria-label="Sampai">
+            <button class="btn btn-sm btn-primary" id="btn-periode">Tampilkan</button>
+            <button class="btn btn-sm btn-success" id="btn-periode-xlsx">Excel</button>
+            <button class="btn btn-sm btn-danger" id="btn-periode-pdf">PDF</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nomor Induk</th><th>Nama</th><th>Unit</th><th class="num">Hadir</th><th class="num">Terlambat</th><th class="num">Izin</th><th class="num">Sakit</th><th class="num">Alpa</th><th class="num">Sesi</th><th class="num">% Hadir</th></tr></thead>
+          <tbody id="tbody-periode"><tr><td colspan="10" class="empty">Pilih rentang tanggal lalu tekan Tampilkan.</td></tr></tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script type="module" src="/js/pages/admin-rekap.js"></script>
+</body>
+</html>
