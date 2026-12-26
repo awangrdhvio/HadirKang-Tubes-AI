@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anggota & Wajah — Hadir Kang</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <header class="topbar"><h1>Anggota & Registrasi Wajah</h1><div class="topbar-right"><div class="server-clock" id="clock"></div></div></header>
+    <main class="content">
+      <section class="card">
+        <div class="card-head">
+          <div class="row">
+            <input class="input" id="cari" placeholder="Cari nama / nomor induk / unit…" style="width:280px">
+            <select class="select input" id="filter-status" style="width:auto"><option value="">Semua</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select>
+          </div>
+          <div class="row">
+            <button class="btn" id="btn-import">Impor Excel</button>
+            <button class="btn btn-primary" id="btn-tambah">+ Tambah Anggota</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nomor Induk</th><th>Nama</th><th>Unit</th><th>Akun</th><th>Biometrik</th><th class="num">Embedding</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="8" class="empty">Memuat…</td></tr></tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Tambah / Edit -->
+<dialog class="modal" id="modal-form">
+  <form id="form-anggota">
+    <div class="modal-head"><h3 id="form-title">Tambah Anggota</h3><button type="button" class="icon-btn" data-close aria-label="Tutup">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" name="id">
+      <div class="grid grid-2">
+        <div class="field"><label>Nomor induk (NIK/NIM) *</label><input class="input" name="nomor_induk" required></div>
+        <div class="field"><label>Nama lengkap *</label><input class="input" name="nama" required></div>
+        <div class="field"><label>Email</label><input class="input" name="email" type="email"></div>
+        <div class="field"><label>Unit / kelas</label><input class="input" name="unit"></div>
+        <div class="field"><label>No. HP</label><input class="input" name="no_hp"></div>
+        <div class="field" id="f-username"><label>Username (default = nomor induk)</label><input class="input" name="username"></div>
+        <div class="field"><label id="lbl-pw">Password (default = nomor induk)</label><input class="input" name="password" type="password" autocomplete="new-password"></div>
+        <div class="field" id="f-status"><label>Status</label><select class="select input" name="status_aktif"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn" data-close>Batal</button><button class="btn btn-primary" type="submit" id="btn-save">Simpan</button></div>
+  </form>
+</dialog>
+
+<!-- Impor Excel -->
+<dialog class="modal" id="modal-import">
+  <form id="form-import">
+    <div class="modal-head"><h3>Impor Anggota dari Excel</h3><button type="button" class="icon-btn" data-close aria-label="Tutup">×</button></div>
+    <div class="modal-body">
+      <div class="alert alert-info">Kolom wajib: <b>nomor_induk, nama</b>. Opsional: email, unit, no_hp, username, password. Akun login dibuat otomatis (password default = nomor induk).</div>
+      <a class="btn btn-sm" href="/api/anggota/template">Unduh template .xlsx</a>
+      <div class="field"><label for="file-xlsx">File .xlsx (maks 5MB)</label><input class="input" type="file" id="file-xlsx" name="file" accept=".xlsx" required></div>
+      <div id="import-result"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn" data-close>Tutup</button><button class="btn btn-primary" type="submit" id="btn-do-import">Impor</button></div>
+  </form>
+</dialog>
+
+<!-- Enrollment wajah -->
+<dialog class="modal wide" id="modal-enroll">
+  <div class="modal-head"><h3>Registrasi Wajah — <span id="en-nama"></span></h3><button type="button" class="icon-btn" data-close aria-label="Tutup">×</button></div>
+  <div class="modal-body">
+    <div class="enroll-grid">
+      <div class="stack">
+        <div class="camera-stage" id="en-stage" data-state="idle">
+          <video id="en-video" autoplay muted playsinline></video>
+          <canvas class="overlay" id="en-overlay"></canvas>
+          <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+          <div class="placeholder" id="en-placeholder"><div><p><b>Kamera mati</b></p><button class="btn btn-primary" id="en-cam">Nyalakan Kamera</button></div></div>
+          <div class="stage-hud"><div class="status-pill" id="en-status" data-tone="neutral"><span class="dot"></span><span id="en-status-text">Pose 1: Lurus ke kamera</span></div></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-primary" id="en-capture" disabled>Ambil Pose</button>
+          <label class="switch"><input type="checkbox" id="en-auto"> Auto-capture</label>
+          <span class="spacer"></span>
+          <label class="btn btn-sm" for="en-file">Unggah foto…</label><input type="file" id="en-file" accept="image/jpeg,image/png" multiple class="hidden">
+        </div>
+        <div class="quality-box" id="en-quality">Syarat: 1 wajah, ukuran ≥ 100×100 px, tidak buram (Variance of Laplacian), pencahayaan cukup.</div>
+      </div>
+      <div class="stack">
+        <div><div class="label" style="margin-bottom:6px">Pose diterima (<span id="en-count">0</span>/10, minimal 5)</div><div class="pose-list" id="en-slots"></div></div>
+        <label class="check"><input type="checkbox" id="en-consent"><span>Anggota telah <b>menyetujui</b> pengambilan & pemrosesan data biometrik wajah untuk keperluan presensi, sesuai kebijakan privasi (UU PDP No. 27/2022).</span></label>
+        <div class="field"><label for="en-mode">Mode penyimpanan</label><select class="select input" id="en-mode"><option value="ganti">Ganti seluruh data wajah lama</option><option value="tambah">Tambahkan ke data wajah yang ada</option></select></div>
+        <button class="btn btn-success" id="en-submit" disabled>Simpan & Latih Ulang KNN</button>
+        <div id="en-result"></div>
+        <div class="card" style="padding:12px">
+          <div class="card-head" style="margin-bottom:8px"><h3>Wajah tersimpan (aligned 112×112)</h3><button class="btn btn-sm btn-ghost" id="en-hapus">Hapus semua</button></div>
+          <div class="pose-list" id="en-gallery"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+<script type="module" src="/js/pages/admin-anggota.js"></script>
+</body>
+</html>

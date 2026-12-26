@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Anggota — Hadir Kang</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" style="padding:0"><div class="brand-mark">HK</div><div><b>Hadir Kang</b></div></div>
+    <div class="topbar-right"><div class="server-clock" id="clock"></div><button class="btn btn-sm btn-ghost" id="btn-logout">Keluar</button></div>
+  </header>
+  <main class="content mobile-shell">
+    <section class="card">
+      <div class="profile-head">
+        <div class="avatar" id="avatar">–</div>
+        <div><h2 id="nama" style="margin:0">–</h2><small class="mono" id="nim"></small></div>
+      </div>
+      <div class="row" style="margin-top:12px" id="profil-badges"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>Sesi Hari Ini</h3></div>
+      <div class="list" id="sesi"></div>
+    </section>
+
+    <section class="grid grid-4" id="ringkasan"></section>
+
+    <section class="card">
+      <div class="card-head"><h3>Ajukan Izin / Sakit</h3></div>
+      <form id="form-izin" class="stack">
+        <div class="grid grid-2">
+          <div class="field"><label for="jenis">Jenis</label><select class="select input" id="jenis" name="jenis"><option value="izin">Izin</option><option value="sakit">Sakit (wajib lampiran)</option></select></div>
+          <div class="field"><label for="lampiran">Lampiran (PDF/JPG/PNG, maks 2MB)</label><input class="input" type="file" id="lampiran" name="lampiran" accept="application/pdf,image/jpeg,image/png"></div>
+          <div class="field"><label for="tanggal_mulai">Dari tanggal</label><input class="input" type="date" id="tanggal_mulai" name="tanggal_mulai" required></div>
+          <div class="field"><label for="tanggal_selesai">Sampai tanggal</label><input class="input" type="date" id="tanggal_selesai" name="tanggal_selesai" required></div>
+        </div>
+        <div class="field"><label for="alasan">Alasan</label><textarea class="input" id="alasan" name="alasan" required minlength="5" placeholder="Jelaskan alasan izin / sakit"></textarea></div>
+        <div class="row end"><button class="btn btn-primary" type="submit" id="btn-izin">Kirim Pengajuan</button></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>Pengajuan Saya</h3></div>
+      <div class="list" id="izin-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>Riwayat Kehadiran</h3></div>
+      <div class="list" id="riwayat"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h3>Ganti Password</h3></div>
+      <form id="form-pw" class="stack">
+        <div class="grid grid-2">
+          <div class="field"><label for="old_password">Password lama</label><input class="input" type="password" id="old_password" name="old_password" autocomplete="current-password" required></div>
+          <div class="field"><label for="new_password">Password baru</label><input class="input" type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="6" required></div>
+        </div>
+        <div class="row end"><button class="btn" type="submit">Simpan Password</button></div>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/js/pages/anggota.js"></script>
+</body>
+</html>

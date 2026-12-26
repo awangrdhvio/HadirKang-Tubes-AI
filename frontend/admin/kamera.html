@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kamera Presensi — Hadir Kang</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <header class="topbar"><h1>Kamera Presensi (Mode Kiosk)</h1><div class="topbar-right"><div class="server-clock" id="clock"></div></div></header>
+    <main class="content">
+      <div class="kiosk">
+        <section class="stack">
+          <div class="camera-stage" id="stage" data-state="idle">
+            <video id="video" autoplay muted playsinline></video>
+            <canvas class="overlay" id="overlay"></canvas>
+            <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+            <div class="scanline hidden" id="scanline"></div>
+            <div class="placeholder" id="placeholder"><div><p><b>Kamera belum aktif</b></p><p class="muted">Pilih sesi lalu tekan <b>Mulai Kamera</b>.</p></div></div>
+            <div class="stage-top">
+              <div><div id="stage-sesi" style="font-weight:700">–</div><small class="mono" id="stage-sesi-jam"></small></div>
+              <div class="server-clock" id="clock-stage"></div>
+            </div>
+            <div class="stage-hud">
+              <div class="stack" style="align-items:center;gap:8px">
+                <div class="instruction hidden" id="instruction"></div>
+                <div class="status-pill" id="status" data-tone="neutral" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">Kamera nonaktif</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="alert alert-warning hidden" id="quality-warning"></div>
+          <div class="grid grid-4">
+            <div class="stat"><div class="label">YuNet detect</div><div class="value" id="m-detect" style="font-size:1.2rem">–</div><div class="hint">ms</div></div>
+            <div class="stat"><div class="label">SFace align+embed</div><div class="value" id="m-embed" style="font-size:1.2rem">–</div><div class="hint">ms</div></div>
+            <div class="stat"><div class="label">KNN predict</div><div class="value" id="m-knn" style="font-size:1.2rem">–</div><div class="hint">ms</div></div>
+            <div class="stat" id="m-total-card"><div class="label">Total AI / round-trip</div><div class="value" id="m-total" style="font-size:1.2rem">–</div><div class="hint" id="m-rtt">ms</div></div>
+          </div>
+        </section>
+
+        <aside class="stack">
+          <div class="card stack">
+            <div class="field"><label for="sesi">Sesi aktif</label><select class="select input" id="sesi"></select></div>
+            <div class="muted mono" id="sesi-info" style="font-size:.82rem"></div>
+            <label class="switch"><input type="checkbox" id="liveness"> Liveness (tantangan toleh kepala)</label>
+            <div class="row">
+              <button class="btn btn-primary" id="btn-start">Mulai Kamera</button>
+              <button class="btn" id="btn-stop" disabled>Stop</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-warning" id="btn-manual">Presensi Manual</button>
+              <button class="btn btn-danger" id="btn-tutup">Tutup Sesi</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Hasil Terakhir</h3></div>
+            <div id="last-result" class="muted">Belum ada presensi.</div>
+            <div style="margin-top:12px">
+              <div class="metric-line"><span>Jarak Euclidean (KNN)</span><b id="m-dist">–</b></div>
+              <div class="metric-line"><span>Threshold penolakan</span><b id="m-thr">–</b></div>
+              <div class="metric-line"><span>Ketajaman (Laplacian)</span><b id="m-sharp">–</b></div>
+              <div class="metric-line"><span>Kecerahan wajah</span><b id="m-bright">–</b></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Tercatat di Sesi Ini</h3><span class="badge badge-ok" id="feed-count">0</span></div>
+            <div class="feed" id="feed"><div class="empty">Belum ada.</div></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+
+<dialog class="modal" id="modal-manual">
+  <form id="form-manual" method="dialog">
+    <div class="modal-head"><h3>Presensi Manual</h3><button type="button" class="icon-btn" data-close aria-label="Tutup">×</button></div>
+    <div class="modal-body">
+      <p class="muted" style="margin:0">Cadangan bila kamera / pencahayaan bermasalah. Waktu tetap memakai jam server.</p>
+      <div class="field"><label for="m-cari">Cari anggota</label><input class="input" id="m-cari" placeholder="nama / nomor induk"></div>
+      <div class="field"><label for="m-anggota">Anggota (belum tercatat)</label><select class="select input" id="m-anggota" size="6" required></select></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="m-status">Status</label><select class="select input" id="m-status"><option value="auto">Otomatis (hadir/terlambat dari jam server)</option><option value="hadir">Hadir</option><option value="terlambat">Terlambat</option><option value="izin">Izin</option><option value="sakit">Sakit</option></select></div>
+        <div class="field"><label for="m-ket">Keterangan</label><input class="input" id="m-ket" placeholder="mis. kamera gangguan"></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn" data-close>Batal</button><button type="submit" class="btn btn-warning" id="btn-manual-save">Simpan</button></div>
+  </form>
+</dialog>
+<script type="module" src="/js/pages/admin-kamera.js"></script>
+</body>
+</html>
