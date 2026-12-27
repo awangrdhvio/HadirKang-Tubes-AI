@@ -282,7 +282,7 @@ def _pct(v: Optional[float]) -> str:
 
 def build_markdown(rep: dict) -> str:
     m, b, lat, tg = rep["meta"], rep["best"], rep["latency"], rep["targets"]
-    ok = lambda f: "✅ LULUS" if f else ("⚠️ n/a" if f is None else "❌ GAGAL")  # noqa: E731
+    ok = lambda f: "LULUS" if f else ("n/a" if f is None else "GAGAL")  # noqa: E731
     lines = [
         "# Laporan Evaluasi & Kalibrasi Model AI — Hadir Kang", "",
         f"- Dibuat: {m['generated_at']}",

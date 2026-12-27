@@ -8,7 +8,7 @@ const { authenticate, authorize } = require('../middleware/auth');
 const { excelUpload } = require('../middleware/upload');
 const { asyncHandler, HttpError } = require('../utils/http');
 const { logAktivitas } = require('../services/log');
-const { saveBase64Jpeg, removeFile, publicUrl } = require('../services/storage');
+const { saveDatasetJpeg, getFileSize, removeFile, removeMemberWajahDir, publicUrl } = require('../services/storage');
 const { retrainModel } = require('../services/model');
 const ai = require('../services/ai');
 const { now, toDateTimeStr } = require('../utils/time');
@@ -16,8 +16,9 @@ const { now, toDateTimeStr } = require('../utils/time');
 const router = express.Router();
 router.use(authenticate);
 
-const MIN_POSE = 5;
-const MAX_POSE = 10;
+const MIN_DATASET = 50;
+const MAX_DATASET = 100;
+const EXTRACT_CHUNK = 25;
 
 const clean = (v, max = 120) => (v === undefined || v === null ? null : String(v).trim().slice(0, max) || null);
 
@@ -191,73 +192,194 @@ router.delete('/:id', asyncHandler(async (req, res) => {
   const a = await Anggota.findByPk(req.params.id, { include: [{ model: FaceEmbedding, as: 'wajah' }] });
   if (!a) throw new HttpError(404, 'Anggota tidak ditemukan');
   a.wajah.forEach((w) => removeFile(w.image_path));
+  removeMemberWajahDir(a.id);
   await a.destroy(); // cascade: users, face_embeddings, kehadiran, izin
   const retrain = await safeRetrain();
   await logAktivitas(req, 'hapus_anggota', { anggota_id: Number(req.params.id), nama: a.nama });
   res.json({ ok: true, retrain });
 }));
 
-// ---------------- Enrollment wajah ----------------
+// ---------------- Enrollment wajah (dataset grayscale 50-100 gambar) ----------------
+function serializeExtractResult(r) {
+  return {
+    index: r.index,
+    accepted: !!r.accepted,
+    reasons: r.reasons || [],
+    warnings: r.warnings || [],
+    quality: r.quality || null,
+    face: r.face || null,
+    aligned_preview: r.aligned_jpeg ? `data:image/jpeg;base64,${r.aligned_jpeg}` : null,
+    aligned_jpeg: r.accepted ? r.aligned_jpeg : null,
+    aligned_bytes: r.aligned_bytes || null,
+    grayscale: r.grayscale !== false,
+    embedding: r.accepted ? r.embedding : null,
+  };
+}
+
+function validatePreExtractedSample(s, idx) {
+  if (!s || typeof s !== 'object') throw new HttpError(400, `Sampel #${idx + 1} tidak valid`);
+  const emb = s.embedding;
+  if (!Array.isArray(emb) || emb.length !== 128 || !emb.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    throw new HttpError(400, `Embedding sampel #${idx + 1} tidak valid (harus 128 angka)`);
+  }
+  const b64 = typeof s.aligned_jpeg === 'string' ? s.aligned_jpeg.trim() : '';
+  if (!b64 || b64.length > 80000) {
+    throw new HttpError(400, `Gambar grayscale sampel #${idx + 1} tidak valid`);
+  }
+  return {
+    embedding: emb,
+    aligned_jpeg: b64,
+    quality: s.quality || null,
+    warnings: Array.isArray(s.warnings) ? s.warnings : [],
+  };
+}
+
 router.get('/:id/wajah', asyncHandler(async (req, res) => {
   const rows = await FaceEmbedding.findAll({ where: { anggota_id: req.params.id }, attributes: { exclude: ['embedding'] }, order: [['id', 'ASC']] });
-  res.json({ data: rows.map((r) => ({ id: r.id, image_url: publicUrl(r.image_path), sharpness: r.sharpness,
-    face_width: r.face_width, face_height: r.face_height, created_at: toDateTimeStr(new Date(r.created_at)) })) });
+  let totalBytes = 0;
+  const data = rows.map((r) => {
+    const bytes = getFileSize(r.image_path);
+    totalBytes += bytes;
+    return {
+      id: r.id,
+      image_url: publicUrl(r.image_path),
+      bytes,
+      sharpness: r.sharpness,
+      face_width: r.face_width,
+      face_height: r.face_height,
+      created_at: toDateTimeStr(new Date(r.created_at)),
+    };
+  });
+  res.json({
+    data,
+    min_dataset: MIN_DATASET,
+    max_dataset: MAX_DATASET,
+    total_bytes: totalBytes,
+    total_kb: Math.round((totalBytes / 1024) * 10) / 10,
+  });
 }));
 
-// Cek kualitas satu frame secara instan (umpan balik UI sebelum disimpan)
+// Cek kualitas & ekstrak 1 frame secara instan (dipakai burst capture kamera)
 router.post('/enroll/check', asyncHandler(async (req, res) => {
-  const { image, anggota_id: anggotaId } = req.body || {};
+  const { image, anggota_id: anggotaId, check_duplicate: checkDuplicate = true } = req.body || {};
   if (!image) throw new HttpError(400, 'Frame kosong');
-  const out = await ai.extract([image], anggotaId);
-  const r = out.results[0];
-  res.json({ accepted: r.accepted, reasons: r.reasons, warnings: r.warnings, quality: r.quality || null,
-    face: r.face || null, aligned_preview: r.aligned_jpeg ? `data:image/jpeg;base64,${r.aligned_jpeg}` : null });
+  const out = await ai.extract([image], anggotaId, { checkDuplicate });
+  res.json(serializeExtractResult(out.results[0]));
+}));
+
+// Cek & ekstrak batch (dipakai unggah banyak file foto sekaligus)
+router.post('/enroll/check-batch', asyncHandler(async (req, res) => {
+  const { images, anggota_id: anggotaId, check_duplicate: checkDuplicate = true } = req.body || {};
+  if (!Array.isArray(images) || images.length === 0 || images.length > EXTRACT_CHUNK) {
+    throw new HttpError(400, `Kirim 1-${EXTRACT_CHUNK} gambar per batch`);
+  }
+  const out = await ai.extract(images, anggotaId, { checkDuplicate });
+  res.json({ results: out.results.map(serializeExtractResult), accepted: out.accepted });
 }));
 
 router.post('/:id/enroll', asyncHandler(async (req, res) => {
   const a = await Anggota.findByPk(req.params.id);
   if (!a) throw new HttpError(404, 'Anggota tidak ditemukan');
-  const { images, persetujuan, mode } = req.body || {};
+  const { images, samples, persetujuan, mode } = req.body || {};
   if (persetujuan !== true) throw new HttpError(400, 'Persetujuan pemrosesan data biometrik anggota wajib dicentang');
-  if (!Array.isArray(images) || images.length < MIN_POSE || images.length > MAX_POSE) {
-    throw new HttpError(400, `Kirim ${MIN_POSE}–${MAX_POSE} variasi pose wajah`);
+  const isAppend = mode === 'tambah';
+  const existingCount = isAppend ? await FaceEmbedding.count({ where: { anggota_id: a.id } }) : 0;
+
+  let accepted = [];
+  let rejected = [];
+  if (Array.isArray(samples) && samples.length > 0) {
+    if (samples.length > MAX_DATASET) throw new HttpError(400, `Maksimal ${MAX_DATASET} gambar per wajah`);
+    accepted = samples.map(validatePreExtractedSample);
+  } else if (Array.isArray(images) && images.length > 0) {
+    if (images.length > MAX_DATASET) throw new HttpError(400, `Maksimal ${MAX_DATASET} gambar per wajah`);
+    for (let offset = 0; offset < images.length; offset += EXTRACT_CHUNK) {
+      const chunk = images.slice(offset, offset + EXTRACT_CHUNK);
+      const out = await ai.extract(chunk, a.id, { checkDuplicate: offset === 0 });
+      for (const r of out.results) {
+        if (r.accepted) accepted.push(r);
+        else rejected.push({ index: offset + r.index, reasons: r.reasons });
+      }
+    }
+  } else {
+    throw new HttpError(400, `Kirim minimal ${MIN_DATASET} gambar wajah (maksimal ${MAX_DATASET})`);
   }
-  const out = await ai.extract(images, a.id);
-  const accepted = out.results.filter((r) => r.accepted);
-  const rejected = out.results.filter((r) => !r.accepted).map((r) => ({ index: r.index, reasons: r.reasons }));
-  if (accepted.length < MIN_POSE) {
-    throw new HttpError(422, `Hanya ${accepted.length} frame lolos quality check (minimal ${MIN_POSE})`, { rejected });
+
+  const totalAfter = existingCount + accepted.length;
+  if (totalAfter < MIN_DATASET) {
+    throw new HttpError(
+      422,
+      `Dataset baru terkumpul ${totalAfter} gambar — setiap wajah wajib minimal ${MIN_DATASET} gambar grayscale`,
+      { rejected },
+    );
   }
+  if (totalAfter > MAX_DATASET) {
+    throw new HttpError(
+      400,
+      `Total dataset melebihi batas maksimal ${MAX_DATASET} gambar (tersimpan ${existingCount}, baru ${accepted.length})`,
+    );
+  }
+
   const oldFiles = [];
-  await sequelize.transaction(async (t) => {
-    if (mode === 'ganti') {
-      const old = await FaceEmbedding.findAll({ where: { anggota_id: a.id }, transaction: t });
-      old.forEach((o) => oldFiles.push(o.image_path));
-      await FaceEmbedding.destroy({ where: { anggota_id: a.id }, transaction: t });
-    }
-    for (const r of accepted) {
-      const imgPath = saveBase64Jpeg('wajah', `a${a.id}`, r.aligned_jpeg);
-      await FaceEmbedding.create({
-        anggota_id: a.id, embedding: r.embedding, image_path: imgPath,
-        sharpness: r.quality ? r.quality.sharpness : null,
-        face_width: r.quality ? r.quality.face_width : null, face_height: r.quality ? r.quality.face_height : null,
-      }, { transaction: t });
-    }
-    a.persetujuan_biometrik = true;
-    a.tanggal_persetujuan = now();
-    await a.save({ transaction: t });
-  });
+  const savedFiles = [];
+  let savedBytes = 0;
+  try {
+    await sequelize.transaction(async (t) => {
+      if (!isAppend) {
+        const old = await FaceEmbedding.findAll({ where: { anggota_id: a.id }, transaction: t });
+        old.forEach((o) => oldFiles.push(o.image_path));
+        await FaceEmbedding.destroy({ where: { anggota_id: a.id }, transaction: t });
+      }
+      const rowsToInsert = accepted.map((r, i) => {
+        const saved = saveDatasetJpeg(a.id, existingCount + i + 1, r.aligned_jpeg);
+        savedFiles.push(saved.path);
+        savedBytes += saved.bytes;
+        return {
+          anggota_id: a.id,
+          embedding: r.embedding,
+          image_path: saved.path,
+          sharpness: r.quality ? r.quality.sharpness : null,
+          face_width: r.quality ? r.quality.face_width : null,
+          face_height: r.quality ? r.quality.face_height : null,
+        };
+      });
+      await FaceEmbedding.bulkCreate(rowsToInsert, { transaction: t });
+      a.persetujuan_biometrik = true;
+      a.tanggal_persetujuan = now();
+      await a.save({ transaction: t });
+    });
+  } catch (err) {
+    savedFiles.forEach(removeFile);
+    throw err;
+  }
+
   oldFiles.forEach(removeFile);
   const retrain = await safeRetrain();
   const warnings = [...new Set(accepted.flatMap((r) => r.warnings || []))];
-  await logAktivitas(req, 'enroll_wajah', { anggota_id: a.id, tersimpan: accepted.length, ditolak: rejected.length });
-  res.json({ tersimpan: accepted.length, ditolak: rejected, warnings, retrain });
+  const totalKb = Math.round((savedBytes / 1024) * 10) / 10;
+  await logAktivitas(req, 'enroll_wajah', {
+    anggota_id: a.id,
+    tersimpan: accepted.length,
+    total_wajah: totalAfter,
+    total_kb: totalKb,
+    ditolak: rejected.length,
+    grayscale: true,
+  });
+  res.json({
+    tersimpan: accepted.length,
+    total_wajah: totalAfter,
+    total_bytes: savedBytes,
+    total_kb: totalKb,
+    ditolak: rejected,
+    warnings,
+    retrain,
+  });
 }));
 
 router.delete('/:id/wajah', asyncHandler(async (req, res) => {
   const rows = await FaceEmbedding.findAll({ where: { anggota_id: req.params.id } });
   rows.forEach((r) => removeFile(r.image_path));
   await FaceEmbedding.destroy({ where: { anggota_id: req.params.id } });
+  removeMemberWajahDir(req.params.id);
   const retrain = await safeRetrain();
   await logAktivitas(req, 'hapus_wajah', { anggota_id: Number(req.params.id), jumlah: rows.length });
   res.json({ ok: true, dihapus: rows.length, retrain });

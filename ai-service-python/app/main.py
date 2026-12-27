@@ -23,11 +23,20 @@ if str(ROOT) not in sys.path:
 from app.classifier import KnnFaceClassifier  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.liveness import LivenessTracker  # noqa: E402
-from app.vision import FacePipeline, crop_with_margin, decode_image, encode_jpeg_b64  # noqa: E402
+from app.vision import (  # noqa: E402
+    FacePipeline,
+    crop_with_margin,
+    decode_image,
+    encode_grayscale_jpeg_b64,
+    encode_jpeg_b64,
+    encode_jpeg_bytes,
+)
 
-app = FastAPI(title="Hadir Kang AI Service", version="1.0.0")
+app = FastAPI(title="Hadir Kang AI Service", version="1.1.0")
 
-classifier = KnnFaceClassifier(settings.knn_path, settings.knn_k, settings.distance_threshold)
+classifier = KnnFaceClassifier(
+    settings.knn_path, settings.knn_k, settings.distance_threshold, grayscale=settings.grayscale_mode
+)
 liveness = LivenessTracker(settings.liveness_timeout_s, settings.liveness_yaw_turn, settings.liveness_yaw_front)
 _pipeline: Optional[FacePipeline] = None
 _pipeline_error: Optional[str] = None
@@ -63,9 +72,10 @@ def _startup() -> None:
 # Skema request
 # --------------------------------------------------------------------------- #
 class ExtractRequest(BaseModel):
-    images: List[str] = Field(..., min_length=1, max_length=12)
+    images: List[str] = Field(..., min_length=1, max_length=100)
     exclude_label: Optional[str] = None
     mode: str = "enrollment"
+    check_duplicate: bool = True
 
 
 class TrainItem(BaseModel):
@@ -125,6 +135,12 @@ def health() -> dict:
 def get_config() -> dict:
     return {
         "knn": classifier.info(),
+        "dataset": {
+            "grayscale_mode": settings.grayscale_mode,
+            "jpeg_quality": settings.dataset_jpeg_quality,
+            "min_samples": settings.enroll_min_samples,
+            "max_samples": settings.enroll_max_samples,
+        },
         "quality": {
             "enroll_min_face": settings.enroll_min_face, "enroll_blur_threshold": settings.enroll_blur_threshold,
             "recog_min_face": settings.recog_min_face, "recog_blur_threshold": settings.recog_blur_threshold,
@@ -166,8 +182,17 @@ def extract(req: ExtractRequest) -> dict:
         if not item["reasons"] and res.embedding is not None:
             item["accepted"] = True
             item["embedding"] = [float(v) for v in res.embedding]
-            item["aligned_jpeg"] = encode_jpeg_b64(res.aligned, 92)
-            if req.exclude_label:
+            if settings.grayscale_mode:
+                aligned_b64, aligned_bytes = encode_grayscale_jpeg_b64(res.aligned, settings.dataset_jpeg_quality)
+                item["grayscale"] = True
+            else:
+                raw_bytes = encode_jpeg_bytes(res.aligned, settings.dataset_jpeg_quality)
+                import base64
+                aligned_b64, aligned_bytes = base64.b64encode(raw_bytes).decode("ascii"), len(raw_bytes)
+                item["grayscale"] = False
+            item["aligned_jpeg"] = aligned_b64
+            item["aligned_bytes"] = aligned_bytes
+            if req.exclude_label and req.check_duplicate:
                 other = classifier.nearest_other(res.embedding, req.exclude_label)
                 if other and other["distance"] <= classifier.threshold:
                     item["warnings"].append(

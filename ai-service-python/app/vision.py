@@ -31,11 +31,28 @@ def decode_image(data: str) -> np.ndarray:
     return img
 
 
-def encode_jpeg_b64(img: np.ndarray, quality: int = 85) -> str:
+def to_grayscale(img: np.ndarray) -> np.ndarray:
+    """Konversi citra ke grayscale 1-channel (uint8) agar ukuran dataset kecil."""
+    if img.ndim == 2:
+        return img.copy()
+    return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+
+def encode_jpeg_bytes(img: np.ndarray, quality: int = 85) -> bytes:
     ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
     if not ok:
         raise ValueError("Gagal meng-encode JPEG")
-    return base64.b64encode(buf.tobytes()).decode("ascii")
+    return buf.tobytes()
+
+
+def encode_jpeg_b64(img: np.ndarray, quality: int = 85) -> str:
+    return base64.b64encode(encode_jpeg_bytes(img, quality)).decode("ascii")
+
+
+def encode_grayscale_jpeg_b64(img: np.ndarray, quality: int = 75) -> tuple[str, int]:
+    """Encode citra sebagai JPEG grayscale 1-channel; kembalikan (base64, ukuran_byte)."""
+    raw = encode_jpeg_bytes(to_grayscale(img), quality)
+    return base64.b64encode(raw).decode("ascii"), len(raw)
 
 
 def read_image_file(path: Path) -> Optional[np.ndarray]:
@@ -177,9 +194,10 @@ class FaceEmbedder:
             return self._rec.alignCrop(img, face.raw.reshape(1, -1))
 
     def embed(self, aligned: np.ndarray) -> np.ndarray:
-        """Vektor 128-d yang dinormalisasi L2."""
+        """Vektor 128-d yang dinormalisasi L2 (mendukung input 1-channel grayscale maupun BGR)."""
+        inp = cv2.cvtColor(aligned, cv2.COLOR_GRAY2BGR) if aligned.ndim == 2 else aligned
         with self._lock:
-            feat = self._rec.feature(aligned)
+            feat = self._rec.feature(inp)
         vec = np.asarray(feat, dtype=np.float32).reshape(-1)
         norm = float(np.linalg.norm(vec))
         return vec / norm if norm > 0 else vec
@@ -224,7 +242,10 @@ class FacePipeline:
                                          s.min_brightness, s.max_brightness)
         if res.quality.ok or embed_even_if_bad:
             t2 = time.perf_counter()
-            res.aligned = self.embedder.align(img, face)
-            res.embedding = self.embedder.embed(res.aligned)
+            aligned = self.embedder.align(img, face)
+            if getattr(s, "grayscale_mode", True):
+                aligned = to_grayscale(aligned)
+            res.aligned = aligned
+            res.embedding = self.embedder.embed(aligned)
             res.timings["align_embed_ms"] = (time.perf_counter() - t2) * 1000.0
         return res

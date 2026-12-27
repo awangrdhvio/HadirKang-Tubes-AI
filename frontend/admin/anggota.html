@@ -23,7 +23,7 @@
           </div>
         </div>
         <div class="table-wrap"><table>
-          <thead><tr><th>Nomor Induk</th><th>Nama</th><th>Unit</th><th>Akun</th><th>Biometrik</th><th class="num">Embedding</th><th>Status</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Nomor Induk</th><th>Nama</th><th>Unit</th><th>Akun</th><th>Biometrik</th><th class="num">Dataset (min 50)</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody id="tbody"><tr><td colspan="8" class="empty">Memuat…</td></tr></tbody>
         </table></div>
       </section>
@@ -66,9 +66,9 @@
   </form>
 </dialog>
 
-<!-- Enrollment wajah -->
+<!-- Enrollment wajah (dataset grayscale 50-100 gambar) -->
 <dialog class="modal wide" id="modal-enroll">
-  <div class="modal-head"><h3>Registrasi Wajah — <span id="en-nama"></span></h3><button type="button" class="icon-btn" data-close aria-label="Tutup">×</button></div>
+  <div class="modal-head"><h3>Registrasi Wajah (Dataset Grayscale) — <span id="en-nama"></span></h3><button type="button" class="icon-btn" data-close aria-label="Tutup">×</button></div>
   <div class="modal-body">
     <div class="enroll-grid">
       <div class="stack">
@@ -77,25 +77,42 @@
           <canvas class="overlay" id="en-overlay"></canvas>
           <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
           <div class="placeholder" id="en-placeholder"><div><p><b>Kamera mati</b></p><button class="btn btn-primary" id="en-cam">Nyalakan Kamera</button></div></div>
-          <div class="stage-hud"><div class="status-pill" id="en-status" data-tone="neutral"><span class="dot"></span><span id="en-status-text">Pose 1: Lurus ke kamera</span></div></div>
+          <div class="stage-hud"><div class="status-pill" id="en-status" data-tone="neutral"><span class="dot"></span><span id="en-status-text">Nyalakan kamera lalu klik Mulai Rekam Cepat</span></div></div>
         </div>
         <div class="row">
-          <button class="btn btn-primary" id="en-capture" disabled>Ambil Pose</button>
-          <label class="switch"><input type="checkbox" id="en-auto"> Auto-capture</label>
+          <button class="btn btn-primary" id="en-burst">Mulai Rekam Cepat</button>
+          <button class="btn" id="en-capture" disabled>Ambil 1 Foto</button>
+          <select class="select input" id="en-target" style="width:auto;padding:8px 10px;font-size:.84rem" aria-label="Target jumlah dataset">
+            <option value="50" selected>Target 50 foto</option>
+            <option value="60">Target 60 foto</option>
+            <option value="75">Target 75 foto</option>
+            <option value="100">Target 100 foto</option>
+          </select>
           <span class="spacer"></span>
-          <label class="btn btn-sm" for="en-file">Unggah foto…</label><input type="file" id="en-file" accept="image/jpeg,image/png" multiple class="hidden">
+          <label class="btn btn-sm" for="en-file">Unggah foto...</label><input type="file" id="en-file" accept="image/jpeg,image/png" multiple class="hidden">
         </div>
-        <div class="quality-box" id="en-quality">Syarat: 1 wajah, ukuran ≥ 100×100 px, tidak buram (Variance of Laplacian), pencahayaan cukup.</div>
+        <div class="enroll-progress-wrap">
+          <div class="enroll-progress-head">
+            <span id="en-progress-label">Terkumpul 0 / 50 gambar grayscale (wajib min 50)</span>
+            <span class="mono" id="en-progress-meta">0 KB</span>
+          </div>
+          <div class="enroll-progress"><span id="en-progress-bar" style="width:0%"></span></div>
+        </div>
+        <div class="quality-box" id="en-quality">Syarat: 1 wajah, ukuran >= 100x100 px, tidak buram. Dataset disimpan otomatis sebagai gambar grayscale 112x112 (ukuran kecil) dan wajib minimal 50 gambar per wajah.</div>
       </div>
       <div class="stack">
-        <div><div class="label" style="margin-bottom:6px">Pose diterima (<span id="en-count">0</span>/10, minimal 5)</div><div class="pose-list" id="en-slots"></div></div>
+        <div class="row" style="justify-content:space-between">
+          <div class="label">Dataset grayscale baru (<span id="en-count">0</span>/<span id="en-target-label">50</span>, min 50 · maks 100)</div>
+          <button class="btn btn-sm btn-ghost" id="en-clear" type="button" disabled>Bersihkan</button>
+        </div>
+        <div class="pose-list dataset-grid" id="en-slots"><small class="muted" style="grid-column:1/-1;padding:12px 0;text-align:center">Belum ada gambar terkumpul. Klik Mulai Rekam Cepat untuk mengambil 50 gambar grayscale dalam beberapa detik.</small></div>
         <label class="check"><input type="checkbox" id="en-consent"><span>Anggota telah <b>menyetujui</b> pengambilan & pemrosesan data biometrik wajah untuk keperluan presensi, sesuai kebijakan privasi (UU PDP No. 27/2022).</span></label>
-        <div class="field"><label for="en-mode">Mode penyimpanan</label><select class="select input" id="en-mode"><option value="ganti">Ganti seluruh data wajah lama</option><option value="tambah">Tambahkan ke data wajah yang ada</option></select></div>
+        <div class="field"><label for="en-mode">Mode penyimpanan</label><select class="select input" id="en-mode"><option value="ganti">Ganti seluruh dataset wajah lama</option><option value="tambah">Tambahkan ke dataset wajah yang ada</option></select></div>
         <button class="btn btn-success" id="en-submit" disabled>Simpan & Latih Ulang KNN</button>
         <div id="en-result"></div>
         <div class="card" style="padding:12px">
-          <div class="card-head" style="margin-bottom:8px"><h3>Wajah tersimpan (aligned 112×112)</h3><button class="btn btn-sm btn-ghost" id="en-hapus">Hapus semua</button></div>
-          <div class="pose-list" id="en-gallery"></div>
+          <div class="card-head" style="margin-bottom:8px"><h3>Dataset tersimpan — grayscale 112x112 (<span id="en-gallery-meta">0</span>)</h3><button class="btn btn-sm btn-ghost" id="en-hapus">Hapus semua</button></div>
+          <div class="pose-list dataset-grid" id="en-gallery"></div>
         </div>
       </div>
     </div>

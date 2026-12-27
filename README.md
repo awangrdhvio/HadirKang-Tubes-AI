@@ -86,7 +86,7 @@ Login anggota contoh: username = password = nomor induk (mis. `2201001`).
 > Windows: jika `npm install` gagal membangun `bcrypt`, jalankan `npm install --global windows-build-tools` atau gunakan Node LTS terbaru (bcrypt menyediakan prebuilt binary).
 
 ## Alur Pemakaian
-1. **Anggota & Wajah** → tambah anggota / **Impor Excel** (unduh template) → tombol **Wajah**: centang persetujuan biometrik, nyalakan kamera, ambil 5–10 pose (frame otomatis ditolak bila tidak ada wajah, >1 wajah, <100×100 px, atau buram) → **Simpan & Latih Ulang KNN**.
+1. **Anggota & Wajah** → tambah anggota / **Impor Excel** (unduh template) → tombol **Wajah**: centang persetujuan biometrik, klik **Mulai Rekam Cepat** untuk mengumpulkan minimal **50 gambar grayscale** (target default 50, maksimal 100) dalam beberapa detik sambil menggerakkan kepala perlahan (frame otomatis ditolak bila tidak ada wajah, >1 wajah, <100×100 px, atau buram; dataset disimpan kecil di `uploads/wajah/<id_anggota>/*.jpg`) → **Simpan & Latih Ulang KNN**.
 2. **Dashboard & Sesi** → buat sesi (jam mulai, batas terlambat, jam selesai — semuanya jam server).
 3. **Kamera Presensi** → pilih sesi → **Mulai Kamera**. Status: *Mencari wajah… → Wajah terdeteksi → Dikenali: Nama (Konfirmasi frame x/3) → Tercatat: Hadir/Terlambat* atau *Tidak Dikenali / Spoofing Terdeteksi*. Aktifkan toggle **Liveness** untuk tantangan toleh kepala.
 4. **Presensi Manual** bila kamera/pencahayaan bermasalah.

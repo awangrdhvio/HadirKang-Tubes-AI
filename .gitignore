@@ -5,10 +5,9 @@ __pycache__/
 models/*.onnx
 models/knn.pkl
 uploads/**/*.jpg
+uploads/wajah/*
+uploads/wajah/**
+uploads/snapshots/*
 uploads/izin/*
 !uploads/**/.gitkeep
 reports/eval_*
-
-uploads/wajah/*
-uploads/snapshots/*
-!uploads/**/.gitkeep

@@ -64,10 +64,11 @@ def apply_threshold(pred: np.ndarray, pred_dist: np.ndarray, threshold: float) -
 class KnnFaceClassifier:
     """Pembungkus model KNN yang dipersist ke knn.pkl."""
 
-    def __init__(self, model_path: Path, k: int, threshold: float):
+    def __init__(self, model_path: Path, k: int, threshold: float, grayscale: bool = True):
         self.model_path = Path(model_path)
         self.k = int(k)
         self.threshold = float(threshold)
+        self.grayscale = bool(grayscale)
         self.clf: Optional[KNeighborsClassifier] = None
         self.X: Optional[np.ndarray] = None
         self.y: Optional[np.ndarray] = None
@@ -94,6 +95,8 @@ class KnnFaceClassifier:
                 "trained_at": self.trained_at,
                 "metric": "euclidean",
                 "weights": "distance",
+                "grayscale": self.grayscale,
+                "dataset_format": "grayscale_112x112" if self.grayscale else "color_112x112",
             }
 
     # ------------------------------------------------------------------ #

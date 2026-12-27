@@ -55,14 +55,20 @@ class Settings:
 
     # Quality check
     enroll_min_face: int = _i("ENROLL_MIN_FACE_SIZE", 100)       # px, wajib >= 100x100
-    enroll_blur_threshold: float = _f("ENROLL_BLUR_THRESHOLD", 80.0)  # Variance of Laplacian
+    enroll_blur_threshold: float = _f("ENROLL_BLUR_THRESHOLD", 40.0)  # Variance of Laplacian
     recog_min_face: int = _i("RECOG_MIN_FACE_SIZE", 60)
     recog_blur_threshold: float = _f("RECOG_BLUR_THRESHOLD", 40.0)
     min_brightness: float = _f("MIN_BRIGHTNESS", 60.0)
     max_brightness: float = _f("MAX_BRIGHTNESS", 210.0)
 
+    # Dataset wajah grayscale & batas jumlah sampel
+    grayscale_mode: bool = os.getenv("GRAYSCALE_MODE", "true").strip().lower() not in ("0", "false", "no")
+    dataset_jpeg_quality: int = _i("DATASET_JPEG_QUALITY", 75)   # JPEG grayscale 112x112 (~2 KB/file)
+    enroll_min_samples: int = _i("ENROLL_MIN_SAMPLES", 50)       # wajib minimal 50 gambar per wajah
+    enroll_max_samples: int = _i("ENROLL_MAX_SAMPLES", 100)      # batas maksimal per wajah
+
     # KNN default (dapat dikalibrasi lewat evaluasi)
-    knn_k: int = _i("KNN_K", 3)
+    knn_k: int = _i("KNN_K", 5)
     distance_threshold: float = _f("DISTANCE_THRESHOLD", 0.95)
 
     # Liveness

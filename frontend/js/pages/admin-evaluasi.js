@@ -16,6 +16,7 @@ async function loadStatus() {
       <div class="metric-line"><span>k (efektif)</span><b>${k.k} (${k.k_effective ?? '–'})</b></div>
       <div class="metric-line"><span>Distance threshold</span><b>${fmtNum(k.distance_threshold, 2)}</b></div>
       <div class="metric-line"><span>Metrik / bobot</span><b>${k.metric} / ${k.weights}</b></div>
+      <div class="metric-line"><span>Format dataset</span><b>${esc(k.dataset_format || (k.grayscale ? 'grayscale_112x112' : 'color_112x112'))}</b></div>
       <div class="metric-line"><span>Sampel embedding / anggota</span><b>${k.n_samples} / ${k.n_classes}</b></div>
       <div class="metric-line"><span>Terakhir dilatih</span><b>${esc(k.trained_at || '–')}</b></div>`;
     $('#dataset-info').textContent = dataset ? `dataset: ${dataset.gallery_identities} identitas galeri · ${dataset.validation_images} probe genuine · ${dataset.impostor_images} impostor` : '';

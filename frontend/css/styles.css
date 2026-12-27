@@ -252,10 +252,21 @@ tr.highlight { background: var(--scan-soft) !important; }
 /* ---------------- Enrollment ---------------- */
 .enroll-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; }
 .pose-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.pose-slot { aspect-ratio: 1; border-radius: 10px; border: 1px dashed var(--border-strong); background: var(--bg-elevated); display: grid; place-items: center; overflow: hidden; position: relative; font-size: .7rem; color: var(--text-secondary); text-align: center; padding: 4px; }
+.pose-list.dataset-grid {
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px;
+  max-height: 210px; overflow-y: auto; padding: 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elevated);
+}
+.pose-slot { aspect-ratio: 1; border-radius: 8px; border: 1px dashed var(--border-strong); background: var(--bg-surface); display: grid; place-items: center; overflow: hidden; position: relative; font-size: .7rem; color: var(--text-secondary); text-align: center; padding: 4px; }
 .pose-slot img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
 .pose-slot.filled { border-style: solid; border-color: var(--status-success); }
-.pose-slot button { position: absolute; top: 3px; right: 3px; z-index: 2; border: 0; border-radius: 6px; background: rgba(17, 24, 39, .78); color: #fff; cursor: pointer; padding: 1px 6px; }
+.pose-slot .idx { position: absolute; left: 3px; bottom: 3px; z-index: 2; font-family: var(--mono); font-size: .62rem; font-weight: 700; padding: 1px 4px; border-radius: 4px; background: rgba(17, 24, 39, .72); color: #FFFFFF; line-height: 1.1; }
+.pose-slot button { position: absolute; top: 2px; right: 2px; z-index: 2; border: 0; border-radius: 5px; background: rgba(17, 24, 39, .78); color: #fff; cursor: pointer; padding: 0 5px; font-size: .72rem; line-height: 1.35; }
+.enroll-progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+.enroll-progress-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .82rem; color: #374151; font-weight: 600; }
+.enroll-progress { height: 10px; border-radius: 999px; background: #E5E7EB; overflow: hidden; }
+.enroll-progress > span { display: block; height: 100%; background: var(--accent-scan); border-radius: 999px; transition: width .12s linear, background .2s; }
+.enroll-progress > span.ready { background: var(--status-success); }
 .quality-box { font-size: .85rem; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); }
 .quality-box.ok { border-color: var(--status-success); background: var(--success-soft); color: #065F46; }
 .quality-box.bad { border-color: var(--status-error); background: var(--error-soft); color: #991B1B; }

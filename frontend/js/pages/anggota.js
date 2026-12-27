@@ -9,7 +9,12 @@ async function loadProfil() {
   $('#nama').textContent = a.nama;
   $('#nim').textContent = `${a.nomor_induk} · ${a.unit || '-'}`;
   $('#avatar').textContent = a.nama.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  $('#profil-badges').innerHTML = `${a.jumlah_wajah >= 5 ? badge('ok', `Wajah terdaftar (${a.jumlah_wajah} pose)`) : badge('warn', 'Wajah belum terdaftar — hubungi admin')}
+  const wajahBadge = a.jumlah_wajah >= 50
+    ? badge('ok', `Wajah terdaftar (${a.jumlah_wajah} gambar grayscale)`)
+    : (a.jumlah_wajah > 0
+      ? badge('warn', `Dataset belum lengkap (${a.jumlah_wajah}/50) — hubungi admin`)
+      : badge('warn', 'Wajah belum terdaftar — hubungi admin'));
+  $('#profil-badges').innerHTML = `${wajahBadge}
     ${a.persetujuan_biometrik ? badge('ok', 'Persetujuan biometrik') : badge('muted', 'Belum ada persetujuan biometrik')}`;
 }
 
